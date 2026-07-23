@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لعبة إكس أو</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    background: linear-gradient(135deg, #1e1b4b, #4c1d95, #7c3aed);
+    background-size: 200% 200%;
+    animation: gradientShift 12s ease infinite;
+  }
+
+  @keyframes gradientShift {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  .container {
+    background: rgba(255, 255, 255, 0.97);
+    border-radius: 24px;
+    padding: 40px 36px;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+    text-align: center;
+    width: 380px;
+  }
+
+  h1 {
+    font-size: 28px;
+    color: #312e81;
+    margin-bottom: 6px;
+    font-weight: 800;
+  }
+
+  .subtitle {
+    color: #6b7280;
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+
+  .status {
+    background: linear-gradient(135deg, #7c3aed, #4c1d95);
+    color: #fff;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 22px;
+    box-shadow: 0 6px 16px rgba(124, 58, 237, 0.35);
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .cell {
+    aspect-ratio: 1 / 1;
+    background: #f3f4f6;
+    border: none;
+    border-radius: 14px;
+    font-size: 44px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    color: #312e81;
+  }
+
+  .cell:hover:not(:disabled) {
+    background: #e0e7ff;
+    transform: translateY(-2px);
+  }
+
+  .cell.x { color: #7c3aed; }
+  .cell.o { color: #ec4899; }
+
+  .cell:disabled {
+    cursor: default;
+  }
+
+  .cell.win {
+    background: linear-gradient(135deg, #a78bfa, #f0abfc);
+    color: #fff;
+  }
+
+  .reset-btn {
+    background: linear-gradient(135deg, #312e81, #7c3aed);
+    color: #fff;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 6px 16px rgba(49, 46, 129, 0.3);
+  }
+
+  .reset-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(49, 46, 129, 0.4);
+  }
+
+  .scores {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 22px;
+    gap: 10px;
+  }
+
+  .score-box {
+    flex: 1;
+    background: #f9fafb;
+    border-radius: 12px;
+    padding: 10px;
+  }
+
+  .score-box .label {
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 4px;
+  }
+
+  .score-box .value {
+    font-size: 20px;
+    font-weight: 800;
+    color: #312e81;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>لعبة إكس أو</h1>
+  <p class="subtitle">Tic Tac Toe</p>
+
+  <div class="status" id="status">دور اللاعب X</div>
+
+  <div class="board" id="board"></div>
+
+  <button class="reset-btn" onclick="resetGame()">لعبة جديدة</button>
+
+  <div class="scores">
+    <div class="score-box">
+      <div class="label">X</div>
+      <div class="value" id="scoreX">0</div>
+    </div>
+    <div class="score-box">
+      <div class="label">تعادل</div>
+      <div class="value" id="scoreDraw">0</div>
+    </div>
+    <div class="score-box">
+      <div class="label">O</div>
+      <div class="value" id="scoreO">0</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  let board = Array(9).fill('');
+  let currentPlayer = 'X';
+  let gameActive = true;
+  let scores = { X: 0, O: 0, Draw: 0 };
+
+  const winPatterns = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  function createBoard() {
+    boardEl.innerHTML = '';
+    board.forEach((val, i) => {
+      const cell = document.createElement('button');
+      cell.classList.add('cell');
+      cell.dataset.index = i;
+      cell.textContent = val;
+      if (val) cell.classList.add(val.toLowerCase());
+      cell.addEventListener('click', () => handleMove(i));
+      if (val || !gameActive) cell.disabled = true;
+      boardEl.appendChild(cell);
+    });
+  }
+
+  function handleMove(index) {
+    if (board[index] || !gameActive) return;
+    board[index] = currentPlayer;
+    const winInfo = checkWin();
+    if (winInfo) {
+      gameActive = false;
+      statusEl.textContent = `🎉 اللاعب ${currentPlayer} فاز!`;
+      scores[currentPlayer]++;
+      updateScores();
+      createBoard();
+      highlightWin(winInfo);
+      return;
+    }
+    if (board.every(c => c)) {
+      gameActive = false;
+      statusEl.textContent = 'تعادل!';
+      scores.Draw++;
+      updateScores();
+      createBoard();
+      return;
+    }
+    currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+    statusEl.textContent = `دور اللاعب ${currentPlayer}`;
+    createBoard();
+  }
+
+  function checkWin() {
+    for (const pattern of winPatterns) {
+      const [a,b,c] = pattern;
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+        return pattern;
+      }
+    }
+    return null;
+  }
+
+  function highlightWin(pattern) {
+    pattern.forEach(i => {
+      boardEl.children[i].classList.add('win');
+    });
+  }
+
+  function updateScores() {
+    document.getElementById('scoreX').textContent = scores.X;
+    document.getElementById('scoreO').textContent = scores.O;
+    document.getElementById('scoreDraw').textContent = scores.Draw;
+  }
+
+  function resetGame() {
+    board = Array(9).fill('');
+    currentPlayer = 'X';
+    gameActive = true;
+    statusEl.textContent = 'دور اللاعب X';
+    createBoard();
+  }
+
+  createBoard();
+</script>
+
+</body>
+</html>
